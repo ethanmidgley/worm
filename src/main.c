@@ -307,7 +307,9 @@ int main(void) {
         // TODO: Restart the game here...
         free_snake(snake);
         snake = new_snake();
+        free(buf);
         buf = new_move_buffer();
+        free(bunch);
         bunch = new_apple_bunch();
         context.score = 0;
         context.state = ALIVE;
