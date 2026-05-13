@@ -9,6 +9,10 @@
 #define SCREEN_HEIGHT CELL_SIZE *NUM_ROWS
 #define TICK_RATE 0.15f
 
+#define LIGHT_GREEN_TILE (Color){124, 209, 79, 255}
+#define DARK_GREEN_TILE (Color){92, 168, 52, 255}
+#define SNAKE_COLOR (Color){5, 51, 153, 255}
+
 typedef enum direction { RIGHT, DOWN, LEFT, UP } Direction;
 
 typedef struct snake {
@@ -37,6 +41,11 @@ int main(void) {
   Snake s = {.x = 0, .y = 0, .direction = RIGHT};
   float tick_timer = 0.0f;
 
+  Direction buffered_direction = RIGHT;
+
+  int score = 0;
+  char score_text[24] = "Score: 0";
+
   while (!WindowShouldClose()) // Detect window close button or ESC key
   {
 
@@ -48,19 +57,20 @@ int main(void) {
     float dt = GetFrameTime();
 
     if (IsKeyPressed(KEY_LEFT) && s.direction != RIGHT) {
-      s.direction = LEFT;
+      buffered_direction = LEFT;
     } else if (IsKeyPressed(KEY_RIGHT) && s.direction != LEFT) {
-      s.direction = RIGHT;
+      buffered_direction = RIGHT;
     } else if (IsKeyPressed(KEY_UP) && s.direction != DOWN) {
-      s.direction = UP;
+      buffered_direction = UP;
     } else if (IsKeyPressed(KEY_DOWN) && s.direction != UP) {
-      s.direction = DOWN;
+      buffered_direction = DOWN;
     }
 
     tick_timer += dt;
     if (tick_timer >= TICK_RATE) {
 
       tick_timer -= TICK_RATE;
+      s.direction = buffered_direction;
 
       switch (s.direction) {
       case DOWN:
@@ -85,6 +95,8 @@ int main(void) {
     ClearBackground(DARKGREEN);
     draw_background();
     draw_snake(&s);
+    sprintf(score_text, "Score: %d", score);
+    DrawText(score_text, 0, 0, 32, BLACK);
 
     EndDrawing();
     //----------------------------------------------------------------------------------
@@ -111,9 +123,9 @@ void draw_background(void) {
       };
 
       if (row % 2) {
-        DrawRectangleRec(r, col % 2 ? LIME : GREEN);
+        DrawRectangleRec(r, col % 2 ? LIGHT_GREEN_TILE : DARK_GREEN_TILE);
       } else {
-        DrawRectangleRec(r, col % 2 ? GREEN : LIME);
+        DrawRectangleRec(r, col % 2 ? DARK_GREEN_TILE : LIGHT_GREEN_TILE);
       }
     }
   }
@@ -127,5 +139,5 @@ void draw_snake(Snake *snake) {
       CELL_SIZE,
   };
 
-  DrawRectangleRec(r, BLUE);
+  DrawRectangleRec(r, SNAKE_COLOR);
 }
