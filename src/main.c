@@ -1,7 +1,8 @@
 #include "raylib.h"
-#include <_stdio.h>
+#include <_stdlib.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 
 #define CELL_SIZE 30
 #define NUM_COLS 20
@@ -14,6 +15,9 @@
 #define LIGHT_GREEN_TILE (Color){124, 209, 79, 255}
 #define DARK_GREEN_TILE (Color){92, 168, 52, 255}
 #define SNAKE_COLOR (Color){5, 51, 153, 255}
+#define APPLE_COLOR (Color){224, 58, 40, 255}
+#define APPLE_SIZE 20
+#define NUM_APPLES 3
 
 #define MOVE_BUFFER_SIZE 3
 
@@ -56,6 +60,24 @@ typedef struct position {
   int x;
   int y;
 } Position;
+
+typedef Position Apple;
+
+Position random_positon() {
+  int x = arc4random_uniform(NUM_COLS);
+  int y = arc4random_uniform(NUM_ROWS);
+  return (Position){.x = x, .y = y};
+}
+
+Apple *new_apple_bunch(void) {
+  Apple *apples = malloc(NUM_APPLES * sizeof(Apple));
+
+  for (int i = 0; i < NUM_APPLES; i++) {
+    apples[i] = random_positon();
+  }
+
+  return apples;
+}
 
 typedef struct snake_node {
   Position position;
@@ -115,14 +137,6 @@ void free_snake(Snake *snake) {
 Position snake_head_position(Snake *snake) { return snake->head->position; }
 
 void snake_advance(Snake *snake, Position pos) {
-  // FIXME: DON'T THINK THIS WILL WORK PROPERLY, AS YOU COULD EAT AND THEN EAT
-  // AGAIN AT THE NEXT SQUARE
-  // TODO: STORE THE LOCATION OF TAIL BEFORE ADVANCING, SO GROW MECHANICS KNOW
-  // WHERE TO GO
-  // NOTE:
-  // WHAT ABOUT IF WE EAT SOMETHING THEN WE ACTUALLY GROW AT THE HEAD AND DON'T
-  // ADVANCE THE SNAKE, THAT ONLY WORKS IF WE MAKE SURE THE CHERRIES CANT GROW
-  // AT SPACES OCCUPIED BY THE SNAKE ALREADY
 
   SnakeNode *curr = snake->tail;
 
@@ -138,44 +152,67 @@ void snake_grow(Snake *snake, Position pos) {
   snake_add_to_head(snake, node);
 }
 
+int snake_cover_square(Snake *snake, Position pos) {
+
+  SnakeNode *curr = snake->head;
+
+  while (curr != NULL) {
+    if (curr->position.x == pos.x && curr->position.y == pos.y) {
+      return 1;
+    }
+    curr = curr->next;
+  }
+  return 0;
+}
+
 typedef enum snake_state { ALIVE, DEAD } SnakeState;
 
 typedef struct game_context {
   int score;
   SnakeState state;
-  Snake *snake;
 } GameContext;
 
 void draw_background(void);
 void draw_snake_node(SnakeNode *node);
 void draw_snake(Snake *snake);
+void draw_apple(Apple apple);
+void draw_apples(Apple *bunch);
 void update_title_bar(GameContext *context);
 
+void generate_new_apple(Apple *bunch, Snake *snake, int apple_index) {
+  Position new = random_positon();
+  while (snake_cover_square(snake, new)) {
+    new = random_positon();
+  }
+  bunch[apple_index] = new;
+}
+
+int get_apple(Apple *bunch, Position pos) {
+  for (int i = 0; i < NUM_APPLES; i++) {
+    Apple a = bunch[i];
+    if (a.x == pos.x && a.y == pos.y) {
+      return i;
+    }
+  }
+  return -1;
+}
+
 int main(void) {
-
-  // SetConfigFlags(FLAG_WINDOW_RESIZABLE);
-  // SetConfigFlags(FLAG_FULLSCREEN_MODE);
-
-  // int screen_width = GetScreenWidth();
-  // int screen_height = GetScreenHeight();
 
   InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Snake");
 
   SetTargetFPS(60);
 
-  // ToggleFullscreen();
-  //
-  // Snake s = {.direction = RIGHT};
   Snake *snake = new_snake();
   float tick_timer = 0.0f;
 
-  // Direction buffered_direction = RIGHT;
   MoveBuffer *buf = new_move_buffer();
   Direction direction = RIGHT;
 
-  GameContext context = {.state = ALIVE, .score = 0, .snake = snake};
+  GameContext context = {.state = ALIVE, .score = 0};
 
-  Position cherry = {.x = 10, .y = 10};
+  // Apple apple = {.x = 10, .y = 10};
+  Apple *bunch = new_apple_bunch();
 
   while (!WindowShouldClose()) // Detect window close button or ESC key
   {
@@ -234,9 +271,11 @@ int main(void) {
       }
 
       // TODO: CHECK IF SNAKE ATE THEMSELVES..
-
-      if (pos.x == cherry.x && pos.y == cherry.y) {
+      //
+      int apple_index = get_apple(bunch, pos);
+      if (apple_index != -1) {
         snake_grow(snake, pos);
+        generate_new_apple(bunch, snake, apple_index);
         context.score++;
       } else {
         snake_advance(snake, pos);
@@ -249,6 +288,7 @@ int main(void) {
 
     ClearBackground(DARKGREEN);
     draw_background();
+    draw_apples(bunch);
     draw_snake(snake);
     update_title_bar(&context);
 
@@ -310,4 +350,22 @@ void update_title_bar(GameContext *context) {
   sprintf(title_text, "%s - Score: %d",
           context->state == ALIVE ? "Alive" : "Dead", context->score);
   SetWindowTitle(title_text);
+}
+
+void draw_apple(Apple apple) {
+
+  Rectangle r = {
+      apple.x * CELL_SIZE + ((CELL_SIZE - APPLE_SIZE) / 2),
+      apple.y * CELL_SIZE + ((CELL_SIZE - APPLE_SIZE) / 2),
+      APPLE_SIZE,
+      APPLE_SIZE,
+  };
+
+  DrawRectangleRec(r, APPLE_COLOR);
+}
+void draw_apples(Apple *bunch) {
+
+  for (int i = 0; i < NUM_APPLES; i++) {
+    draw_apple(bunch[i]);
+  }
 }
