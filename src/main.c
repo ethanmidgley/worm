@@ -1,5 +1,4 @@
 #include "raylib.h"
-#include <_stdlib.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -127,8 +126,11 @@ Snake *new_snake() {
 
 void free_snake(Snake *snake) {
   SnakeNode *head = snake->head;
+  int i = 0;
   while (head != NULL) {
+    SnakeNode *next = head->next;
     free_snake_node(head);
+    head = next;
   }
   free(snake);
   snake = NULL;
@@ -211,7 +213,6 @@ int main(void) {
 
   GameContext context = {.state = ALIVE, .score = 0};
 
-  // Apple apple = {.x = 10, .y = 10};
   Apple *bunch = new_apple_bunch();
 
   while (!WindowShouldClose()) // Detect window close button or ESC key
@@ -221,79 +222,113 @@ int main(void) {
     //----------------------------------------------------------------------------------
     // TODO: Update your variables here
     //----------------------------------------------------------------------------------
+    //
+    switch (context.state) {
+    case ALIVE: {
 
-    float dt = GetFrameTime();
+      float dt = GetFrameTime();
 
-    Direction last =
-        buf->count == 0
-            ? direction
-            : buf->moves[(buf->tail - 1 + MOVE_BUFFER_SIZE) % MOVE_BUFFER_SIZE];
+      Direction last = buf->count == 0
+                           ? direction
+                           : buf->moves[(buf->tail - 1 + MOVE_BUFFER_SIZE) %
+                                        MOVE_BUFFER_SIZE];
 
-    if (IsKeyPressed(KEY_LEFT) && last != RIGHT) {
-      move_buffer_push(buf, LEFT);
-    } else if (IsKeyPressed(KEY_RIGHT) && last != LEFT) {
-      move_buffer_push(buf, RIGHT);
-    } else if (IsKeyPressed(KEY_UP) && last != DOWN) {
-      move_buffer_push(buf, UP);
-    } else if (IsKeyPressed(KEY_DOWN) && last != UP) {
-      move_buffer_push(buf, DOWN);
+      if (IsKeyPressed(KEY_LEFT) && last != RIGHT) {
+        move_buffer_push(buf, LEFT);
+      } else if (IsKeyPressed(KEY_RIGHT) && last != LEFT) {
+        move_buffer_push(buf, RIGHT);
+      } else if (IsKeyPressed(KEY_UP) && last != DOWN) {
+        move_buffer_push(buf, UP);
+      } else if (IsKeyPressed(KEY_DOWN) && last != UP) {
+        move_buffer_push(buf, DOWN);
+      }
+
+      tick_timer += dt;
+      if (tick_timer >= TICK_RATE) {
+
+        tick_timer -= TICK_RATE;
+        if (buf->count > 0) {
+          direction = move_buffer_pop(buf);
+        }
+
+        Position pos = snake_head_position(snake);
+
+        switch (direction) {
+        case DOWN:
+          pos.y++;
+          break;
+        case UP:
+          pos.y--;
+          break;
+        case RIGHT:
+          pos.x++;
+          break;
+        case LEFT:
+          pos.x--;
+          break;
+        }
+
+        // Check bounds and if snake ate themselves
+        if (pos.x < 0 || pos.x >= NUM_COLS || pos.y < 0 || pos.y >= NUM_ROWS ||
+            snake_cover_square(snake, pos)) {
+          context.state = DEAD;
+          continue;
+        }
+
+        // Check if there is an apple at the new position
+        int apple_index = get_apple(bunch, pos);
+        if (apple_index != -1) {
+          snake_grow(snake, pos);
+          generate_new_apple(bunch, snake, apple_index);
+          context.score++;
+        } else {
+          snake_advance(snake, pos);
+        }
+      }
+
+      // Draw
+      //----------------------------------------------------------------------------------
+      BeginDrawing();
+
+      ClearBackground(DARKGREEN);
+      draw_background();
+      draw_apples(bunch);
+      draw_snake(snake);
+      update_title_bar(&context);
+
+      EndDrawing();
+      //----------------------------------------------------------------------------------
+
+      break;
     }
+    case DEAD: {
 
-    tick_timer += dt;
-    if (tick_timer >= TICK_RATE) {
-
-      tick_timer -= TICK_RATE;
-      if (buf->count > 0) {
-        direction = move_buffer_pop(buf);
+      if (IsKeyPressed(KEY_R)) {
+        // TODO: Restart the game here...
+        free_snake(snake);
+        snake = new_snake();
+        buf = new_move_buffer();
+        bunch = new_apple_bunch();
+        context.score = 0;
+        context.state = ALIVE;
+        direction = RIGHT;
       }
 
-      Position pos = snake_head_position(snake);
+      BeginDrawing();
 
-      switch (direction) {
-      case DOWN:
-        pos.y++;
-        break;
-      case UP:
-        pos.y--;
-        break;
-      case RIGHT:
-        pos.x++;
-        break;
-      case LEFT:
-        pos.x--;
-        break;
-      }
+      const char *dead_text = "DEAD";
+      const char *replay_text = "Press [R] to replay";
+      int dead_width = MeasureText(dead_text, 64);
+      int replay_width = MeasureText(replay_text, 32);
 
-      // Check bounds
-      if (pos.x < 0 || pos.x >= NUM_COLS || pos.y < 0 || pos.y >= NUM_ROWS) {
-        context.state = DEAD;
-        break;
-      }
-
-      // TODO: CHECK IF SNAKE ATE THEMSELVES..
-      //
-      int apple_index = get_apple(bunch, pos);
-      if (apple_index != -1) {
-        snake_grow(snake, pos);
-        generate_new_apple(bunch, snake, apple_index);
-        context.score++;
-      } else {
-        snake_advance(snake, pos);
-      }
+      int dead_y = (SCREEN_HEIGHT - (64 + 32)) / 2;
+      DrawText("DEAD", (SCREEN_WIDTH - dead_width) / 2, dead_y, 64, BLACK);
+      DrawText("Press [R] to replay", (SCREEN_WIDTH - replay_width) / 2,
+               dead_y + 64, 32, GRAY);
+      EndDrawing();
+      break;
     }
-
-    // Draw
-    //----------------------------------------------------------------------------------
-    BeginDrawing();
-
-    ClearBackground(DARKGREEN);
-    draw_background();
-    draw_apples(bunch);
-    draw_snake(snake);
-    update_title_bar(&context);
-
-    EndDrawing();
-    //----------------------------------------------------------------------------------
+    }
   }
 
   // De-Initialization
