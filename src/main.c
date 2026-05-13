@@ -13,12 +13,19 @@
 
 #define LIGHT_GREEN_TILE (Color){124, 209, 79, 255}
 #define DARK_GREEN_TILE (Color){92, 168, 52, 255}
-#define SNAKE_COLOR (Color){5, 51, 153, 255}
+#define WORM_COLOR (Color){5, 51, 153, 255}
 #define APPLE_COLOR (Color){224, 58, 40, 255}
 #define APPLE_SIZE 20
 #define NUM_APPLES 3
 
 #define MOVE_BUFFER_SIZE 3
+
+typedef struct position {
+  int x;
+  int y;
+} Position;
+
+Position random_positon(void);
 
 typedef enum direction { RIGHT, DOWN, LEFT, UP } Direction;
 
@@ -29,183 +36,63 @@ typedef struct move_buffer {
   int tail; // points at the next insertation space
 } MoveBuffer;
 
-MoveBuffer *new_move_buffer() {
-  MoveBuffer *buf = malloc(sizeof(MoveBuffer));
-  buf->count = 0;
-  buf->tail = 0;
-  buf->head = 0;
-  return buf;
-}
+MoveBuffer *new_move_buffer(void);
+void move_buffer_push(MoveBuffer *buf, Direction direction);
+Direction move_buffer_pop(MoveBuffer *buf);
 
-void move_buffer_push(MoveBuffer *buf, Direction direction) {
-  if (buf->count >= MOVE_BUFFER_SIZE) {
-    return;
-  }
-  buf->moves[buf->tail] = direction;
-  buf->tail = (buf->tail + 1) % MOVE_BUFFER_SIZE;
-  buf->count++;
-}
+typedef struct worm_node {
+  Position position;
+  struct worm_node *prev;
+  struct worm_node *next;
+} WormNode;
 
-Direction move_buffer_pop(MoveBuffer *buf) {
+typedef struct worm {
+  // Direction direction;
+  // The head is the head of the worm, then the head->next iterates from head
+  // to tail
+  WormNode *head;
+  // The tail is the tail of the worm, then the head->prev iterates from tail
+  // to head
+  WormNode *tail;
+} Worm;
 
-  Direction dir = buf->moves[buf->head];
-  buf->head = (buf->head + 1) % MOVE_BUFFER_SIZE;
-  buf->count--;
+typedef enum worm_state { ALIVE, DEAD } WormState;
 
-  return dir;
-}
-
-typedef struct position {
-  int x;
-  int y;
-} Position;
+WormNode *new_worm_node(Position position);
+void free_worm_node(WormNode *node);
+void worm_add_to_head(Worm *worm, WormNode *node);
+Worm *new_worm(void);
+void free_worm(Worm *worm);
+void worm_grow(Worm *worm, Position pos);
+void worm_grow(Worm *worm, Position pos);
+int worm_cover_square(Worm *worm, Position pos);
+Position worm_head_position(Worm *worm);
+void worm_advance(Worm *worm, Position pos);
 
 typedef Position Apple;
-
-Position random_positon() {
-  int x = arc4random_uniform(NUM_COLS);
-  int y = arc4random_uniform(NUM_ROWS);
-  return (Position){.x = x, .y = y};
-}
-
-Apple *new_apple_bunch(void) {
-  Apple *apples = malloc(NUM_APPLES * sizeof(Apple));
-
-  for (int i = 0; i < NUM_APPLES; i++) {
-    apples[i] = random_positon();
-  }
-
-  return apples;
-}
-
-typedef struct snake_node {
-  Position position;
-  struct snake_node *prev;
-  struct snake_node *next;
-} SnakeNode;
-
-typedef struct snake {
-  // Direction direction;
-  // The head is the head of the snake, then the head->next iterates from head
-  // to tail
-  SnakeNode *head;
-  // The tail is the tail of the snake, then the head->prev iterates from tail
-  // to head
-  SnakeNode *tail;
-} Snake;
-
-SnakeNode *new_snake_node(Position position) {
-  SnakeNode *node = malloc(sizeof(SnakeNode));
-  node->position = position;
-  return node;
-}
-
-void free_snake_node(SnakeNode *node) {
-  free(node);
-  node = NULL;
-}
-
-void snake_add_to_head(Snake *snake, SnakeNode *node) {
-  node->next = snake->head;
-  if (snake->head != NULL) {
-    snake->head->prev = node;
-  }
-  if (snake->tail == NULL) {
-    snake->tail = node;
-  }
-  snake->head = node;
-}
-
-Snake *new_snake() {
-  Snake *snake = malloc(sizeof(Snake));
-  Position pos = {.x = 0, .y = 0};
-  SnakeNode *head = new_snake_node(pos);
-  snake_add_to_head(snake, head);
-  return snake;
-}
-
-void free_snake(Snake *snake) {
-  SnakeNode *head = snake->head;
-  int i = 0;
-  while (head != NULL) {
-    SnakeNode *next = head->next;
-    free_snake_node(head);
-    head = next;
-  }
-  free(snake);
-  snake = NULL;
-}
-
-Position snake_head_position(Snake *snake) { return snake->head->position; }
-
-void snake_advance(Snake *snake, Position pos) {
-
-  SnakeNode *curr = snake->tail;
-
-  while (curr->prev != NULL) {
-    curr->position = curr->prev->position;
-    curr = curr->prev;
-  }
-  curr->position = pos;
-}
-
-void snake_grow(Snake *snake, Position pos) {
-  SnakeNode *node = new_snake_node(pos);
-  snake_add_to_head(snake, node);
-}
-
-int snake_cover_square(Snake *snake, Position pos) {
-
-  SnakeNode *curr = snake->head;
-
-  while (curr != NULL) {
-    if (curr->position.x == pos.x && curr->position.y == pos.y) {
-      return 1;
-    }
-    curr = curr->next;
-  }
-  return 0;
-}
-
-typedef enum snake_state { ALIVE, DEAD } SnakeState;
+Apple *new_apple_bunch(void);
+void generate_new_apple(Apple *bunch, Worm *worm, int apple_index);
+int get_apple(Apple *bunch, Position pos);
 
 typedef struct game_context {
   int score;
-  SnakeState state;
+  WormState state;
 } GameContext;
 
 void draw_background(void);
-void draw_snake_node(SnakeNode *node);
-void draw_snake(Snake *snake);
+void draw_worm_node(WormNode *node);
+void draw_worm(Worm *worm);
 void draw_apple(Apple apple);
 void draw_apples(Apple *bunch);
 void update_title_bar(GameContext *context);
 
-void generate_new_apple(Apple *bunch, Snake *snake, int apple_index) {
-  Position new = random_positon();
-  while (snake_cover_square(snake, new)) {
-    new = random_positon();
-  }
-  bunch[apple_index] = new;
-}
-
-int get_apple(Apple *bunch, Position pos) {
-  for (int i = 0; i < NUM_APPLES; i++) {
-    Apple a = bunch[i];
-    if (a.x == pos.x && a.y == pos.y) {
-      return i;
-    }
-  }
-  return -1;
-}
-
 int main(void) {
 
-  InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Snake");
+  InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Worm");
 
   SetTargetFPS(60);
 
-  Snake *snake = new_snake();
+  Worm *worm = new_worm();
   float tick_timer = 0.0f;
 
   MoveBuffer *buf = new_move_buffer();
@@ -218,11 +105,6 @@ int main(void) {
   while (!WindowShouldClose()) // Detect window close button or ESC key
   {
 
-    // Update
-    //----------------------------------------------------------------------------------
-    // TODO: Update your variables here
-    //----------------------------------------------------------------------------------
-    //
     switch (context.state) {
     case ALIVE: {
 
@@ -233,13 +115,16 @@ int main(void) {
                            : buf->moves[(buf->tail - 1 + MOVE_BUFFER_SIZE) %
                                         MOVE_BUFFER_SIZE];
 
-      if (IsKeyPressed(KEY_LEFT) && last != RIGHT) {
+      if ((IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) && last != RIGHT) {
         move_buffer_push(buf, LEFT);
-      } else if (IsKeyPressed(KEY_RIGHT) && last != LEFT) {
+      } else if ((IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) &&
+                 last != LEFT) {
         move_buffer_push(buf, RIGHT);
-      } else if (IsKeyPressed(KEY_UP) && last != DOWN) {
+      } else if ((IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)) &&
+                 last != DOWN) {
         move_buffer_push(buf, UP);
-      } else if (IsKeyPressed(KEY_DOWN) && last != UP) {
+      } else if ((IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) &&
+                 last != UP) {
         move_buffer_push(buf, DOWN);
       }
 
@@ -251,7 +136,7 @@ int main(void) {
           direction = move_buffer_pop(buf);
         }
 
-        Position pos = snake_head_position(snake);
+        Position pos = worm_head_position(worm);
 
         switch (direction) {
         case DOWN:
@@ -268,9 +153,9 @@ int main(void) {
           break;
         }
 
-        // Check bounds and if snake ate themselves
+        // Check bounds and if worm ate themselves
         if (pos.x < 0 || pos.x >= NUM_COLS || pos.y < 0 || pos.y >= NUM_ROWS ||
-            snake_cover_square(snake, pos)) {
+            worm_cover_square(worm, pos)) {
           context.state = DEAD;
           continue;
         }
@@ -278,35 +163,34 @@ int main(void) {
         // Check if there is an apple at the new position
         int apple_index = get_apple(bunch, pos);
         if (apple_index != -1) {
-          snake_grow(snake, pos);
-          generate_new_apple(bunch, snake, apple_index);
+          worm_grow(worm, pos);
+          generate_new_apple(bunch, worm, apple_index);
           context.score++;
         } else {
-          snake_advance(snake, pos);
+          worm_advance(worm, pos);
         }
       }
 
+      //-----
       // Draw
-      //----------------------------------------------------------------------------------
+      //-----
       BeginDrawing();
 
       ClearBackground(DARKGREEN);
       draw_background();
       draw_apples(bunch);
-      draw_snake(snake);
+      draw_worm(worm);
       update_title_bar(&context);
 
       EndDrawing();
-      //----------------------------------------------------------------------------------
 
       break;
     }
     case DEAD: {
 
       if (IsKeyPressed(KEY_R)) {
-        // TODO: Restart the game here...
-        free_snake(snake);
-        snake = new_snake();
+        free_worm(worm);
+        worm = new_worm();
         free(buf);
         buf = new_move_buffer();
         free(bunch);
@@ -333,12 +217,141 @@ int main(void) {
     }
   }
 
-  // De-Initialization
-  //--------------------------------------------------------------------------------------
-  CloseWindow(); // Close window and OpenGL context
-  //--------------------------------------------------------------------------------------
+  CloseWindow();
 
   return 0;
+}
+
+Position random_positon(void) {
+  int x = arc4random_uniform(NUM_COLS);
+  int y = arc4random_uniform(NUM_ROWS);
+  return (Position){.x = x, .y = y};
+}
+
+MoveBuffer *new_move_buffer(void) {
+  MoveBuffer *buf = malloc(sizeof(MoveBuffer));
+  buf->count = 0;
+  buf->tail = 0;
+  buf->head = 0;
+  return buf;
+}
+
+void move_buffer_push(MoveBuffer *buf, Direction direction) {
+  if (buf->count >= MOVE_BUFFER_SIZE) {
+    return;
+  }
+  buf->moves[buf->tail] = direction;
+  buf->tail = (buf->tail + 1) % MOVE_BUFFER_SIZE;
+  buf->count++;
+}
+
+Direction move_buffer_pop(MoveBuffer *buf) {
+
+  Direction dir = buf->moves[buf->head];
+  buf->head = (buf->head + 1) % MOVE_BUFFER_SIZE;
+  buf->count--;
+
+  return dir;
+}
+
+WormNode *new_worm_node(Position position) {
+  WormNode *node = malloc(sizeof(WormNode));
+  node->position = position;
+  return node;
+}
+
+void free_worm_node(WormNode *node) {
+  free(node);
+  node = NULL;
+}
+
+void worm_add_to_head(Worm *worm, WormNode *node) {
+  node->next = worm->head;
+  if (worm->head != NULL) {
+    worm->head->prev = node;
+  }
+  if (worm->tail == NULL) {
+    worm->tail = node;
+  }
+  worm->head = node;
+}
+
+Worm *new_worm(void) {
+  Worm *worm = malloc(sizeof(Worm));
+  Position pos = {.x = 0, .y = 0};
+  WormNode *head = new_worm_node(pos);
+  worm_add_to_head(worm, head);
+  return worm;
+}
+
+void free_worm(Worm *worm) {
+  WormNode *head = worm->head;
+  int i = 0;
+  while (head != NULL) {
+    WormNode *next = head->next;
+    free_worm_node(head);
+    head = next;
+  }
+  free(worm);
+  worm = NULL;
+}
+
+Position worm_head_position(Worm *worm) { return worm->head->position; }
+
+void worm_advance(Worm *worm, Position pos) {
+
+  WormNode *curr = worm->tail;
+
+  while (curr->prev != NULL) {
+    curr->position = curr->prev->position;
+    curr = curr->prev;
+  }
+  curr->position = pos;
+}
+
+void worm_grow(Worm *worm, Position pos) {
+  WormNode *node = new_worm_node(pos);
+  worm_add_to_head(worm, node);
+}
+int worm_cover_square(Worm *worm, Position pos) {
+
+  WormNode *curr = worm->head;
+
+  while (curr != NULL) {
+    if (curr->position.x == pos.x && curr->position.y == pos.y) {
+      return 1;
+    }
+    curr = curr->next;
+  }
+  return 0;
+}
+
+Apple *new_apple_bunch(void) {
+  Apple *apples = malloc(NUM_APPLES * sizeof(Apple));
+
+  for (int i = 0; i < NUM_APPLES; i++) {
+    apples[i] = random_positon();
+  }
+
+  return apples;
+}
+
+void generate_new_apple(Apple *bunch, Worm *worm, int apple_index) {
+  Position new = random_positon();
+  while (worm_cover_square(worm, new)) {
+    new = random_positon();
+  }
+  bunch[apple_index] = new;
+}
+
+int get_apple(Apple *bunch, Position pos) {
+  for (int i = 0; i < NUM_APPLES; i++) {
+    Apple a = bunch[i];
+    if (a.x == pos.x && a.y == pos.y) {
+      return i;
+    }
+  }
+  return -1;
 }
 
 void draw_background(void) {
@@ -362,7 +375,7 @@ void draw_background(void) {
   }
 }
 
-void draw_snake_node(SnakeNode *node) {
+void draw_worm_node(WormNode *node) {
   Rectangle r = {
       node->position.x * CELL_SIZE,
       node->position.y * CELL_SIZE,
@@ -370,13 +383,13 @@ void draw_snake_node(SnakeNode *node) {
       CELL_SIZE,
   };
 
-  DrawRectangleRec(r, SNAKE_COLOR);
+  DrawRectangleRec(r, WORM_COLOR);
 }
 
-void draw_snake(Snake *snake) {
-  SnakeNode *curr = snake->head;
+void draw_worm(Worm *worm) {
+  WormNode *curr = worm->head;
   while (curr != NULL) {
-    draw_snake_node(curr);
+    draw_worm_node(curr);
     curr = curr->next;
   }
 }
